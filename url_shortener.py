@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 
 from __future__ import annotations
 
@@ -320,11 +319,29 @@ async function loadLinks() {
       <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${l.target_url}</td>
       <td><span class="pill">${l.clicks}</span></td>
       <td>
+        <button class="sec" onclick="copyLink('${l.code}', this)">Copy</button>
         <button class="sec" onclick="viewStats('${l.code}')">Stats</button>
         <button class="del" onclick="deleteLink('${l.code}')">Delete</button>
       </td>
     </tr>`;
   }).join('');
+}
+
+async function copyLink(code, btn) {
+  const shortUrl = `${window.location.origin}/${code}`;
+  try {
+    await navigator.clipboard.writeText(shortUrl);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = shortUrl;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+  const orig = btn.textContent;
+  btn.textContent = 'Copied!';
+  setTimeout(() => { btn.textContent = orig; }, 1500);
 }
 
 async function viewStats(code) {
