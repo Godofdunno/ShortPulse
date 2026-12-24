@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ShortPulse — URL Shortener &amp; Click Analytics</title>
+<style>
+  :root { --bg:#0b1120; --card:#111827; --border:#1f2937; --text:#e2e8f0; --muted:#94a3b8; --accent:#6366f1; --ok:#10b981; --danger:#ef4444; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,'Inter',sans-serif; background:var(--bg); color:var(--text); padding:24px 16px; }
+  .wrap { max-width:960px; margin:0 auto; }
+  h1 { margin:0 0 4px; font-size:24px; }
+  .sub { color:var(--muted); font-size:13px; margin-bottom:20px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:18px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; }
+  input { background:#0f172a; border:1px solid #334155; color:#fff; border-radius:8px; padding:10px 12px; font-size:14px; }
+  input[name="url"] { flex:2 1 280px; }
+  input[name="alias"] { flex:1 1 140px; }
+  button { background:var(--accent); color:#fff; border:none; border-radius:8px; padding:10px 16px; font-size:14px; font-weight:600; cursor:pointer; }
+  button:hover { filter:brightness(1.1); }
+  button.sec { background:#1e293b; color:#cbd5e1; padding:6px 10px; font-size:12px; }
+  button.del { background:rgba(239,68,68,.15); color:#fca5a5; padding:6px 10px; font-size:12px; }
+  .msg { margin-top:10px; font-size:13px; min-height:18px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--border); }
+  th { color:var(--muted); font-weight:600; }
+  a { color:#818cf8; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .pill { display:inline-block; background:rgba(16,185,129,.15); color:#34d399; padding:2px 8px; border-radius:999px; font-weight:600; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin-top:12px; }
+  .mini { background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:12px; }
+  .mini h4 { margin:0 0 8px; font-size:12px; text-transform:uppercase; color:var(--muted); }
+.card{overflow:auto}input{min-width:0}</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ShortPulse</h1>
+  <div class="sub">Interactive demo · Click an alias to simulate a visit. Links are examples only. Reload to reset.</div>
+
+  <div class="card">
+    <form id="shorten-form" class="row">
+      <input name="url" type="url" required placeholder="https://example.com/very/long/article-link" />
+      <input name="alias" type="text" placeholder="Optional alias (e.g. my-cv)" />
+      <button type="submit">Shorten URL</button>
+    </form>
+    <div id="status-msg" class="msg"></div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin:0 0 12px;font-size:15px;">Your Short Links</h3>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>Short Link</th><th>Destination</th><th>Clicks</th><th>Actions</th></tr></thead>
+        <tbody id="links-body"><tr><td colspan="4" style="color:var(--muted);">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="stats-card" class="card" style="display:none;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h3 id="stats-title" style="margin:0;font-size:15px;">Analytics</h3>
+      <button type="button" class="sec" onclick="document.getElementById('stats-card').style.display='none'">Close</button>
+    </div>
+    <div id="stats-content" class="grid"></div>
+  </div>
+</div>
+
+<script>const links=[
+ {code:'folio',target_url:'https://github.com/Godofdunno/Folio',clicks:18},
+ {code:'weather',target_url:'https://github.com/Godofdunno/Aeros',clicks:9},
+ {code:'docs',target_url:'https://docs.github.com/',clicks:4}
+];
+function visit(code){
+ const link=links.find(l=>l.code===code);
+ link.clicks++;loadLinks();viewStats(code);
+}
+async function demo(url,opts={}){
+ const reply=(body,ok=true)=>({ok,json:async()=>body});
+ if(url==='/api/links')return reply({links});
+ if(url==='/api/shorten'){
+  const data=JSON.parse(opts.body);
+  let target;
+  try{target=new URL(data.url)}catch{return reply({error:'Enter a valid URL.'},false)}
+  if(!['https:','http:'].includes(target.protocol))return reply({error:'Use an HTTP or HTTPS address.'},false);
+  const code=data.alias||Math.random().toString(36).slice(2,8);
+  if(!/^[A-Za-z0-9_-]{3,32}$/.test(code)||links.some(l=>l.code===code))return reply({error:'Use a unique alias with 3–32 letters, numbers, hyphens or underscores.'},false);
+  links.unshift({code,target_url:target.href,clicks:0});return reply({code});
+ }
+ const code=url.split('/').pop(),i=links.findIndex(l=>l.code===code);
+ if(i<0)return reply({},false);
+ if(opts.method==='DELETE'){links.splice(i,1);return reply({})}
+ const count=links[i].clicks;
+ return reply({code,total_clicks:count,top_referrers:count?[{referrer:'Demo',count}]:[],daily_clicks:count?[{day:'Today',count}]:[],recent_clicks:Array.from({length:Math.min(count,5)},()=>({clicked_at:'Today',referrer:'Demo click'}))});
+}
+
+async function loadLinks() {
+  const res = await demo('/api/links');
+  const data = await res.json();
+  const tbody = document.getElementById('links-body');
+  if (!data.links.length) {
+    tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">No links yet. Create one above!</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.links.map(l => {
+    const shortUrl = `go.example/${l.code}`;
+    return `<tr>
+      <td><button class="sec" onclick="visit('${l.code}')">${shortUrl}</button></td>
+      <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${l.target_url.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}</td>
+      <td><span class="pill">${l.clicks}</span></td>
+      <td>
+        
+        <button class="sec" onclick="viewStats('${l.code}')">Stats</button>
+        <button class="del" onclick="deleteLink('${l.code}')">Delete</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+async function viewStats(code) {
+  const res = await demo(`/api/stats/${encodeURIComponent(code)}`);
+  if (!res.ok) return;
+  const s = await res.json();
+  document.getElementById('stats-card').style.display = 'block';
+  document.getElementById('stats-title').textContent = `Analytics for /${s.code} (${s.total_clicks} total clicks)`;
+  const refs = s.top_referrers.length
+    ? s.top_referrers.map(r => `<div>${r.referrer}: <strong>${r.count}</strong></div>`).join('')
+    : '<div style="color:var(--muted);">No clicks yet</div>';
+  const days = s.daily_clicks.length
+    ? s.daily_clicks.map(d => `<div>${d.day}: <strong>${d.count}</strong></div>`).join('')
+    : '<div style="color:var(--muted);">No clicks yet</div>';
+  const recent = s.recent_clicks.length
+    ? s.recent_clicks.slice(0, 5).map(c => `<div style="font-size:12px;margin-bottom:4px;">${c.clicked_at} · ${c.referrer}</div>`).join('')
+    : '<div style="color:var(--muted);">No clicks yet</div>';
+  document.getElementById('stats-content').innerHTML = `
+    <div class="mini"><h4>Top Referrers</h4>${refs}</div>
+    <div class="mini"><h4>Clicks by Day</h4>${days}</div>
+    <div class="mini"><h4>Recent Activity</h4>${recent}</div>`;
+}
+
+async function deleteLink(code) {
+  await demo(`/api/links/${encodeURIComponent(code)}`, { method: 'DELETE' });
+  document.getElementById('stats-card').style.display = 'none';
+  loadLinks();
+}
+
+document.getElementById('shorten-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const msg = document.getElementById('status-msg');
+  const res = await demo('/api/shorten', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: fd.get('url'), alias: fd.get('alias') || undefined })
+  });
+  const body = await res.json();
+  if (!res.ok) {
+    msg.style.color = '#fca5a5';
+    msg.textContent = body.error || 'Could not shorten URL.';
+    return;
+  }
+  msg.style.color = '#34d399';
+  msg.textContent = `Created: go.example/${body.code}`;
+  e.target.reset();
+  loadLinks();
+});
+
+loadLinks();viewStats('folio');
+</script>
+</body>
+</html>

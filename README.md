@@ -1,12 +1,22 @@
 # ShortPulse
 
-ShortPulse is a lightweight URL shortener with a browser-based dashboard and click analytics. It is built with Python's standard library and SQLite; no third-party packages are required.
+Create short links with custom aliases and inspect clicks by day and referrer. The local server uses Python’s standard library and SQLite.
 
-## Requirements
+**[Try the interactive demo](https://godofdunno.github.io/ShortPulse/)** · [Run locally](#run-locally)
 
-- Python 3.9 or later
+[![ShortPulse demo with example aliases, click counts and a breakdown of simulated activity](./preview.png)](https://godofdunno.github.io/ShortPulse/)
 
-## Run
+## Try a link
+
+1. Enter `https://example.com/article` and choose an alias such as `reading`.
+2. Select **Shorten URL**, then click **go.example/reading** to simulate a visit.
+3. Select **Stats** to see the updated count. Delete the example or reload to reset.
+
+The demo uses fictional links and simulated analytics. It keeps changes in memory and never redirects visitors. Run the Python app for working redirects and persistent history.
+
+## Run locally
+
+Use Python 3.9 or newer. No packages need to be installed.
 
 ```bash
 python url_shortener.py
@@ -22,6 +32,8 @@ python url_shortener.py --host 127.0.0.1 --port 8000 --db shortpulse.db
 
 Use `python url_shortener.py --help` to see all options. Custom aliases must be 3–32 characters and contain only letters, numbers, hyphens, or underscores.
 
+Links on `127.0.0.1` work only on the machine running the server. Keep the dashboard local because it has no login.
+
 ## HTTP API
 
 | Method | Path | Description |
@@ -33,7 +45,7 @@ Use `python url_shortener.py --help` to see all options. Custom aliases must be 
 | `DELETE` | `/api/links/{code}` | Delete a link |
 | `GET` | `/{code}` | Redirect to the destination and record the click |
 
-Example:
+Create a link from a terminal with the server running.
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/shorten \
@@ -43,7 +55,7 @@ curl -X POST http://127.0.0.1:8000/api/shorten \
 
 ## Tests
 
-Run the built-in unit and HTTP integration tests with:
+Run the unit and HTTP integration tests.
 
 ```bash
 python url_shortener.py --self-test
